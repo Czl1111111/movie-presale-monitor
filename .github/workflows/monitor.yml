@@ -1,0 +1,37 @@
+name: Presale monitor
+
+on:
+  schedule:
+    - cron: '2-57/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'test sends a labelled test email; run checks presale'
+        type: choice
+        options: [test, run]
+        default: test
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: presale-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: vars.MONITOR_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check and notify
+        env:
+          MONITOR_CONFIG: ${{ secrets.MONITOR_CONFIG }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'run' }}
+        run: python3 monitor.py "$MODE"
